@@ -157,10 +157,10 @@ Settings later shows connection status and a **Test connection** button.
 
 A right-sidebar `ItemView` bound to one chat:
 
-- **Header:** title; labeled **Model** and **Effort** pickers (§7.3); a line saying how the chat is billed; and a labeled **Context** row of chips. The host note is always pinned. Other notes and files can be added and removed: **+** offers the active note, any vault file, or a file from the computer, and dropping files on the panel adds them too. A file from outside the vault is first copied into the attachment folder, because the agent only reads vault files.
+- **Header:** title (click to rename); a line saying how the chat is billed; and a labeled **Context** row of chips. The host note is always pinned. Other notes and files can be added and removed: **+** offers the active note, any vault file, or a file from the computer, and dropping files on the panel adds them too. A file from outside the vault is first copied into the attachment folder, because the agent only reads vault files.
 - **Messages:** rendered markdown, streamed live. Tool activity is shown compactly (*Read "Sleep"*, *Searched notes for "HRV"*, *Read chat "Oura setup"*). The injected context blocks are collapsed into one line.
 - **Per-message actions:** **Embed in note**, **Copy**, **Branch from here** (Phase 3, via `forkSession(upToMessageId)`).
-- **Composer:** Send / **Stop** (interrupts the running query).
+- **Composer:** the message box, and below it labeled **Model** and **Effort** pickers (§7.3) beside Send / **Stop** (interrupts the running query).
 
 ### 5.3 Commands
 
@@ -325,7 +325,7 @@ Model choice works at two levels:
 | Level | Where | Default |
 |---|---|---|
 | **Global** | **Settings → Model → Default chat model** | `sonnet` |
-| **Per chat** | Model picker in the panel header; saved as `model` / `effort` in the chat record | Unset (uses the global default) |
+| **Per chat** | Model and Effort pickers in the panel's composer; saved as `model` / `effort` in the chat record | Unset (uses the global default) |
 
 - **`sonnet` is a Claude Code alias for the latest Sonnet** (currently Claude Sonnet 5.5, `claude-sonnet-5-5`). Using the alias means new Sonnet releases are picked up with no plugin update. Users who want a fixed model can choose a **pinned ID** (`claude-sonnet-5-5`) instead.
 - The picker offers the aliases `sonnet`, `opus`, and `haiku`, the matching pinned IDs, and a **Custom…** field for any model ID. If the SDK can list the models available to the signed-in account, the picker uses that list instead (*spike*). Models outside the user's plan fail with a clear message ("Not available on your plan").

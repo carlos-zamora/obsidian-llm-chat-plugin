@@ -52,13 +52,6 @@
 	cursor: pointer;
 }
 
-.llm-chat-meta {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: var(--size-4-2) var(--size-4-3);
-}
-
 .llm-field {
 	display: flex;
 	flex-direction: column;
@@ -71,14 +64,7 @@
 	color: var(--text-muted);
 }
 
-.llm-chat-meta .dropdown {
-	font-size: var(--font-ui-smaller);
-	max-width: 14em;
-}
-
-/* Billing is a statement about the chat, set apart from the labeled fields. */
 .llm-chat-billing {
-	flex-basis: 100%;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-faint);
 }
@@ -265,17 +251,42 @@
 
 .llm-chat-composer {
 	display: flex;
+	flex-direction: column;
 	gap: var(--size-4-2);
-	align-items: flex-end;
 	padding: var(--size-4-2) var(--size-4-3);
 	border-top: 1px solid var(--background-modifier-border);
 }
 
 .llm-chat-input {
-	flex: 1;
+	width: 100%;
 	resize: vertical;
 	min-height: 3.5em;
 	max-height: 40vh;
+}
+
+/* Model and Effort on the left, Send on the right; wraps in a narrow sidebar. */
+.llm-chat-composer-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--size-4-2);
+}
+
+.llm-chat-composer-options {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: var(--size-4-2) var(--size-4-3);
+	min-width: 0;
+}
+
+.llm-chat-composer-options .dropdown {
+	font-size: var(--font-ui-smaller);
+	max-width: 14em;
+}
+
+.llm-chat-send {
+	margin-left: auto;
 }
 
 /* Picker */

@@ -41,6 +41,7 @@ export class ChatView extends ItemView {
 	private bannerEl!: HTMLElement;
 	private messagesEl!: HTMLElement;
 	private composerEl!: HTMLElement;
+	private composerOptionsEl!: HTMLElement;
 	private inputEl!: HTMLTextAreaElement;
 	private sendBtn!: HTMLButtonElement;
 	private streaming = false;
@@ -100,7 +101,10 @@ export class ChatView extends ItemView {
 		);
 		this.register(
 			this.host.service.store.onChange((record) => {
-				if (record.id === this.chatId && !this.streaming) this.renderHeader();
+				if (record.id === this.chatId && !this.streaming) {
+					this.renderHeader();
+					this.renderModelControls();
+				}
 			}),
 		);
 		// setState may have arrived before the view was open.
@@ -137,6 +141,7 @@ export class ChatView extends ItemView {
 			return;
 		}
 		this.renderHeader();
+		this.renderModelControls();
 		this.messagesEl.empty();
 		this.setComposerEnabled(true);
 		try {
@@ -169,8 +174,23 @@ export class ChatView extends ItemView {
 		const title = titleRow.createDiv({ cls: 'llm-chat-title', text: record.title ?? DEFAULT_TITLE, attr: { 'aria-label': 'Rename chat' } });
 		title.addEventListener('click', () => void this.rename(record));
 
-		const meta = el.createDiv({ cls: 'llm-chat-meta' });
-		const modelSelect = this.labeledSelect(meta, 'Model', 'llm-model-select');
+		el.createDiv({
+			cls: 'llm-chat-billing',
+			text: settings.billing === 'api-key' ? 'Billed to your API key' : 'Uses your Claude subscription',
+		});
+
+		renderContextBar(el, record, this.contextHost());
+	}
+
+	/** Model and Effort pickers, in the composer next to Send. */
+	private renderModelControls(): void {
+		const record = this.record;
+		const el = this.composerOptionsEl;
+		el.empty();
+		if (!record) return;
+		const settings = this.host.settings();
+
+		const modelSelect = this.labeledSelect(el, 'Model', 'llm-model-select');
 		modelSelect.createEl('option', { value: '', text: `${modelLabel(settings.defaultModel)} (default)` });
 		const choices = [...MODEL_CHOICES];
 		if (record.model && !choices.some((c) => c.value === record.model)) choices.push({ value: record.model, label: record.model });
@@ -179,18 +199,11 @@ export class ChatView extends ItemView {
 		modelSelect.value = record.model ?? '';
 		modelSelect.addEventListener('change', () => void this.changeModel(record, modelSelect.value));
 
-		const effortSelect = this.labeledSelect(meta, 'Effort', 'llm-effort-select');
+		const effortSelect = this.labeledSelect(el, 'Effort', 'llm-effort-select');
 		effortSelect.createEl('option', { value: '', text: `${capitalize(settings.defaultEffort)} (default)` });
 		for (const e of EFFORT_CHOICES) effortSelect.createEl('option', { value: e, text: capitalize(e) });
 		effortSelect.value = record.effort ?? '';
 		effortSelect.addEventListener('change', () => void this.changeEffort(record, (effortSelect.value || undefined) as Effort | undefined));
-
-		meta.createDiv({
-			cls: 'llm-chat-billing',
-			text: settings.billing === 'api-key' ? 'Billed to your API key' : 'Uses your Claude subscription',
-		});
-
-		renderContextBar(el, record, this.contextHost());
 	}
 
 	/** A select with a visible label tied to it, so screen readers announce what it sets. */
@@ -216,7 +229,7 @@ export class ChatView extends ItemView {
 		if (value === '__custom') {
 			const custom = await promptText(this.app, 'Custom model ID', record.model ?? '', 'claude-sonnet-5-5');
 			if (!custom?.trim()) {
-				this.renderHeader();
+				this.renderModelControls();
 				return;
 			}
 			model = custom.trim();
@@ -225,12 +238,12 @@ export class ChatView extends ItemView {
 		if (record.sessionId) {
 			this.setNotice('model', 'The first reply after a model change is slower and uses more of your plan\'s limits, because the conversation cache is rebuilt for the new model.');
 		}
-		this.renderHeader();
+		this.renderModelControls();
 	}
 
 	private async changeEffort(record: ChatRecord, effort: Effort | undefined): Promise<void> {
 		await this.host.service.setModel(record, record.model, effort);
-		this.renderHeader();
+		this.renderModelControls();
 	}
 
 	/** Dropping notes or files anywhere on the panel adds them to the context. */
@@ -293,7 +306,9 @@ export class ChatView extends ItemView {
 				void this.submit();
 			}
 		});
-		this.sendBtn = this.composerEl.createEl('button', { cls: 'mod-cta llm-chat-send', text: 'Send' });
+		const toolbar = this.composerEl.createDiv({ cls: 'llm-chat-composer-toolbar' });
+		this.composerOptionsEl = toolbar.createDiv({ cls: 'llm-chat-composer-options' });
+		this.sendBtn = toolbar.createEl('button', { cls: 'mod-cta llm-chat-send', text: 'Send' });
 		this.sendBtn.addEventListener('click', () => {
 			if (this.streaming && this.chatId) void this.host.service.interrupt(this.chatId);
 			else void this.submit();
@@ -357,6 +372,7 @@ export class ChatView extends ItemView {
 	private renderEmpty(message?: string): void {
 		this.headerEl?.empty();
 		this.bannerEl?.empty();
+		this.composerOptionsEl?.empty();
 		if (!this.messagesEl) return;
 		this.messagesEl.empty();
 		const empty = this.messagesEl.createDiv({ cls: 'llm-chat-empty' });
