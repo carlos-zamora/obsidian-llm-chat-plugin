@@ -155,7 +155,7 @@ Settings later shows connection status and a **Test connection** button.
 
 ### 5.2 Chat panel
 
-A right-sidebar `ItemView` bound to one chat:
+A right-sidebar `ItemView` bound to one chat. Its tab title is always "LLM Sessions", so it names the plugin and never goes stale when the panel switches chats; the chat's own title is shown inside the panel.
 
 - **Header:** title; labeled **Model** and **Effort** pickers (§7.3); a line saying how the chat is billed; and a labeled **Context** row of chips. The host note is always pinned. Other notes and files can be added and removed: **+** offers the active note, any vault file, or a file from the computer, and dropping files on the panel adds them too. A file from outside the vault is first copied into the attachment folder, because the agent only reads vault files.
 - **Messages:** rendered markdown, streamed live. Tool activity is shown compactly (*Read "Sleep"*, *Searched notes for "HRV"*, *Read chat "Oura setup"*). The injected context blocks are collapsed into one line.

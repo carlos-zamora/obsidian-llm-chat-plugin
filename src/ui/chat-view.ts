@@ -63,8 +63,9 @@ export class ChatView extends ItemView {
 		return VIEW_TYPE_CHAT;
 	}
 
+	/** Fixed, so the tab names the plugin and never goes stale when the panel switches chats. */
 	getDisplayText(): string {
-		return this.record?.title ?? 'LLM chat';
+		return 'LLM Sessions';
 	}
 
 	getIcon(): string {
