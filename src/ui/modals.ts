@@ -1,27 +1,38 @@
-import { Modal, Setting, type App } from 'obsidian';
+import { ButtonComponent, Modal, TextComponent, type App } from 'obsidian';
+
+/**
+ * Obsidian's own modal button row: right-aligned, no separator. A `Setting` here would draw a
+ * top border and push its control into the right-hand column.
+ */
+function buttonRow(parent: HTMLElement): HTMLElement {
+	return parent.createDiv({ cls: 'modal-button-container' });
+}
 
 /** Asks for one line of text. Resolves null when cancelled. */
 export function promptText(app: App, title: string, initial = '', placeholder = ''): Promise<string | null> {
 	return new Promise((resolve) => {
-		let value = initial;
 		let done = false;
 		const modal = new (class extends Modal {
 			onOpen() {
 				this.setTitle(title);
-				new Setting(this.contentEl).addText((t) => {
-					t.setValue(initial).setPlaceholder(placeholder).onChange((v) => (value = v));
-					t.inputEl.addClass('llm-wide-input');
-					t.inputEl.addEventListener('keydown', (e) => {
-						if (e.key === 'Enter') {
-							e.preventDefault();
-							finish(value);
-						}
-					});
-					window.setTimeout(() => t.inputEl.select(), 0);
+				this.modalEl.addClass('llm-prompt-modal');
+				const input = new TextComponent(this.contentEl).setValue(initial).setPlaceholder(placeholder);
+				input.inputEl.addClass('llm-wide-input');
+				input.inputEl.setAttr('aria-label', title);
+				input.inputEl.addEventListener('keydown', (e) => {
+					if (e.key === 'Enter' && !e.isComposing) {
+						e.preventDefault();
+						finish(input.getValue());
+					}
 				});
-				new Setting(this.contentEl)
-					.addButton((b) => b.setButtonText('Cancel').onClick(() => finish(null)))
-					.addButton((b) => b.setButtonText('Save').setCta().onClick(() => finish(value)));
+				window.setTimeout(() => input.inputEl.select(), 0);
+
+				const row = buttonRow(this.contentEl);
+				new ButtonComponent(row).setButtonText('Cancel').onClick(() => finish(null));
+				new ButtonComponent(row)
+					.setButtonText('Save')
+					.setCta()
+					.onClick(() => finish(input.getValue()));
 			}
 			onClose() {
 				if (!done) resolve(null);
@@ -50,16 +61,14 @@ export function choose<T extends string>(app: App, title: string, message: strin
 			onOpen() {
 				this.setTitle(title);
 				this.contentEl.createEl('p', { text: message });
-				const s = new Setting(this.contentEl);
+				const row = buttonRow(this.contentEl);
 				for (const c of choices) {
-					s.addButton((b) => {
-						b.setButtonText(c.label).onClick(() => {
-							done = true;
-							resolve(c.value);
-							this.close();
-						});
-						if (c.cta) b.setCta();
+					const b = new ButtonComponent(row).setButtonText(c.label).onClick(() => {
+						done = true;
+						resolve(c.value);
+						this.close();
 					});
+					if (c.cta) b.setCta();
 				}
 			}
 			onClose() {
