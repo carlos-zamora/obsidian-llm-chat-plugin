@@ -39,9 +39,11 @@ A `SuggestModal` (`src/ui/link-picker.ts`).
 |---|---|
 | This folder | `listSessions({ dir: <abs folder of note>, includeProgrammatic: false })` |
 | Vault | `listSessions({ includeProgrammatic: false })`, keeping sessions whose `cwd` is inside the vault base path (case-insensitive on Windows) |
-| All projects | `listSessions({ includeProgrammatic: false, limit: 200 })`, with a **Show more** row that pages with `offset` |
+| All projects | `listSessions({ includeProgrammatic: false, limit: 200 })`, with a **Show more** row that pages with `offset`. Listing is fast (about 25 ms for 42 sessions in §9), so paging only matters for very large histories. |
 
-- `includeProgrammatic: false` hides SDK sessions, which covers the plugin's own chats. Sessions whose `sessionId` already belongs to a chat record are also shown as **Already linked**. Choosing one embeds the existing chat; no second record is created.
+- `includeProgrammatic: false` hides SDK sessions, which covers the plugin's own chats (§9). It also hides `claude -p` sessions, which are scripted runs and rarely worth linking. Pasting the ID of one still links it, because `getSessionInfo` finds every session.
+- A session is listed under the folder it **started** in. Resuming it from Obsidian, or from a terminal somewhere else, doesn't move it (§9), so a linked session still appears under its original project as **Already linked**.
+- Sessions whose `sessionId` already belongs to a chat record are also shown as **Already linked**. Choosing one embeds the existing chat; no second record is created.
 - If the folder scope is empty, the picker opens on **Vault**, and then **All projects**, with an empty-state line saying so.
 - `listSessions` runs only when a picker opens, never at startup (ARCH §6.5).
 
@@ -76,13 +78,14 @@ The callout uses the normal `llm-chat` format. The panel header adds a line: *Li
 
 ## 5. Continuing a linked chat in Obsidian
 
-- **Runtime options are the plugin's own.** `resume: sessionId` with `baseOptions()`: vault MCP tools only, the notes system prompt, `settingSources: []`, connectors off, and `cwd` = the home note's folder. The session's earlier Bash or Edit calls stay in the history, but those tools are not available. Model and effort come from the settings default, because the original model isn't known.
+- **Runtime options are the plugin's own.** `resume: sessionId` with `baseOptions()`: vault MCP tools only, the notes system prompt, `settingSources: []`, connectors off, and `cwd` = the home note's folder. The session's earlier Bash or Edit calls stay in the history, but those tools are not available. Verified in §9: Claude still knows the earlier conversation and uses the vault tools. When asked for a tool it used before, it tries the tool, gets *No such tool available*, and says so. The panel's live tool activity shows that attempt as *Used Bash* (the `describeTool` default), which is misleading. During a live turn, a tool outside the vault tools should read *Tried Bash (not available here)*. In transcripts, *Used Bash* stays right for the calls the session made in Claude Code. Model and effort come from the settings default, because the original model isn't known.
 - **First Obsidian turn.** Today `isFirstTurn = !record.sessionId`. That is false for a linked chat, so the host note would go as a bare `<note>` block with no chat index. Change `prepareTurn` to take `mode: 'first' | 'linked-first' | 'later'`:
   - `linked-first` applies when `record.linkedFrom` is set and `noteHashesSent` is empty.
-  - It wraps the notes in `<obsidian-context>`, with the chat index, and adds one line first: *"This conversation started in Claude Code. The user has now linked it to a note in Obsidian; the note below is the context from here on."*
+  - It wraps the notes in `<obsidian-context>`, with the chat index, and adds one line first: *"This conversation started in Claude Code. The user has now linked it to a note in Obsidian; the note below is the context from here on. Claude Code's own tools (Bash, Read, Edit and the rest) are not available here; use the vault tools."* The last sentence heads off the tool attempts seen in §9.
   - `collapseContext` already shows the block as one line.
 - **Two writers.** When the panel opens a linked chat whose session was modified less than 5 minutes ago (`getSessionInfo().lastModified`), the panel shows a banner: *"This session was active in Claude Code <n> min ago. Close it there before continuing here."* The first send asks for confirmation. Once the ARCH §11.5 `inClaudeCode` lock exists, use it instead.
-- **Handoff** works as for any chat: `claude --resume <id>` in the home note's folder.
+- **Handoff** works as for any chat: `claude --resume <id>` in the home note's folder. Verified in §9: after turns from Obsidian, the CLI resumes the same session from another folder and remembers both the Claude Code and the Obsidian turns.
+- **Session ID and cwd stay put.** Resuming keeps the same session ID, and new turns go to the original file under `~/.claude/projects/<encoded original cwd>/` (§9). `ChatService.send` changes `sessionCwd` only when the session ID changes, so the linked value (`info.cwd`) stays correct, and `SessionMirror.locate` checks that folder first.
 
 ## 6. Linking a claude.ai chat
 
@@ -122,18 +125,27 @@ Settings: `linkNoticeShown: boolean`, default `false`.
 | Session already linked, from another note | Embed the existing chat; add the note to `hostNotes`. Its home note does not change. |
 | Session later deleted by Claude Code's cleanup | Restored from the mirror (ARCH §6.4), as for plugin chats. |
 | No mirror and session gone | The existing "missing on this computer" error. The callout shows *chat missing*. |
-| Very large session | The picker shows its size. The transcript and mirror are written anyway, and the summary uses the newest turns only. |
+| Very large session | The picker shows its size. The transcript and mirror are written anyway, and the summary uses the newest turns only. On this machine the median listed session is 0.65 MB and the largest is 8.7 MB, so no size limit is needed for now. |
 | Session started in a git worktree | `includeWorktrees` defaults to true for folder scope; no special handling. |
 | No active note (command or panel button) | Notice: *Open a note first, then link a chat to it.* |
 | claude.ai URL of a project or share link (not `/chat/<uuid>`) | Rejected with *Paste the link of a single claude.ai chat.* |
-| Plugin sessions in "All projects" | Hidden by `includeProgrammatic: false`, and by the already-linked check. |
+| Plugin sessions in "All projects" | Hidden by `includeProgrammatic: false` (verified for all 6 real plugin chats, §9), and by the already-linked check. |
+| A `claude -p` session | Not listed; it can be linked by pasting its ID. |
 
-## 9. Needs a spike first (record in SPIKES.md)
+## 9. Spike results (2026-12-15)
 
-Run a Node harness against the real `claude` binary (`haiku`, `effort: 'low'`), with the renderer substitutions from CLAUDE.md:
-1. Create a session with built-in tools in temp folder A, as a terminal session would. Then **resume it from folder B** with the plugin's `baseOptions()`: `tools: []`, the vault MCP server, the custom system prompt, `settingSources: []`. Check that it answers, with no errors about missing tools.
-2. Check **where the new turns are written**: the original project folder's file, or a new one under B. `SessionMirror.locate` must find the current file either way.
-3. Check that `listSessions({ includeProgrammatic: false })` hides sessions the SDK created, and that `cwd` is filled in for terminal sessions.
+Claude Code 2.1.347, SDK 0.3.331, Haiku. The harness used the plugin's own `ClaudeRuntime`, `buildChatOptions` and `createVaultServer`, bundled with the plugin's `events` alias and timers `inject`, under a Chromium-like `AbortController` and number-returning timers. Details are in SPIKES.md.
+
+| Question | Result |
+|---|---|
+| **1. Resume from another folder with the plugin's options** | ✅ A `claude -p` session in folder A that called Read and Bash was resumed from folder B with `tools: []`, the vault MCP server, the notes system prompt and `settingSources: []`. Claude recalled the earlier answer and called `read_note`, with no errors. Asked to run Bash again, it tried and got *No such tool available*, and the turn still ended `ok`. Afterwards, `claude -p --resume <id>` from B continued the same session with both histories. |
+| **2. Where new turns are written** | ✅ Appended to the **original** file, `~/.claude/projects/<encoded A>/<id>.jsonl`. No file appears under B. `getSessionInfo().cwd` stays A, and `listSessions({ dir: B })` does not list the session. The session ID does not change. |
+| **3. `includeProgrammatic: false`** | ✅ Hides sessions the plugin creates: the spike's own, and all 6 of the real plugin chats in this vault. ⚠️ It **also hides `claude -p` sessions** (`sdk-cli`). Interactive sessions are listed: all 15 in this repository's folder. 28 of the 29 listed sessions across all projects have `cwd`, and 24 have `customTitle`. |
+
+Changes made to this spec from the results:
+- The `linked-first` preface says Claude Code's tools are unavailable.
+- The live tool activity labels tools that aren't available as tried, not used.
+- §3 and §8 note that `claude -p` sessions are linked by pasting their ID, and that sessions are listed under the folder they started in.
 
 ---
 
@@ -145,6 +157,7 @@ Run a Node harness against the real `claude` binary (`haiku`, `effort: 'low'`), 
 | Session listing | new `src/runtime/claude/session-list.ts`: wraps `listSessions` and scope filtering behind `AgentRuntime.listExternalSessions` (ARCH §15) |
 | Pickers | new `src/ui/link-picker.ts`; `src/ui/chat-picker.ts` (async unlinked rows) |
 | Orchestration | `src/core/chat-service.ts` (`linkSession`, `linkExternal`, `findBySessionId`); `src/core/context-builder.ts` (`mode`) and its tests |
+| Tool labels | `src/ui/chat-view.ts` or `src/tools/vault-mcp-server.ts` (`describeTool`): live label for tools that aren't available |
 | Embeds | `src/embed/callout-format.ts` (`externalUrl`) and tests; `src/embed/embed-postprocessor.ts` (actions for external chats) |
 | UI | `src/ui/chat-view.ts` (empty-state button, *Linked from* line, active-session banner); `src/ui/modals.ts` (claude.ai link modal) |
 | Wiring | `src/commands/index.ts` (`link-claude-chat`); `src/types.ts`; `src/settings/settings.ts` |
@@ -154,7 +167,6 @@ Functions to reuse: `ChatService.embedInNote` / `insertCallout`, `planCalloutIns
 ## 11. Verification
 
 - `npm test` covers the link-input parsing, the `prepareTurn` modes and the external callout format.
-- The §9 harness, with results added to SPIKES.md.
 - A manual check in Obsidian:
   - Link a session from each scope: this folder, the vault and all projects.
   - Paste a session ID, and paste a claude.ai URL.
