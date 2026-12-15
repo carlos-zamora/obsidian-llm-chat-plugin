@@ -3,6 +3,7 @@
 LLM Sessions: an Obsidian plugin that embeds Claude chats in notes as collapsible callouts, running the user's own Claude Code through `@anthropic-ai/claude-agent-sdk`.
 
 - **Design source of truth:** `docs/ARCHITECTURE.md`. Update it when a design decision changes.
+- **Phases and scope:** `docs/ROADMAP.md`. Update it when a phase's scope changes.
 - **What the SDK actually does:** `docs/SPIKES.md` (verified behavior; read before changing runtime options).
 - **Obsidian plugin conventions** (manifest, releases, UI copy, lint): `AGENTS.md`.
 

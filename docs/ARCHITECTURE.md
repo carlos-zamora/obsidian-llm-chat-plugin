@@ -170,8 +170,8 @@ Command IDs are stable and must not be renamed after release.
 |---|---|---|
 | `new-chat` | Start chat from this note | Inserts a chat embed at the cursor and opens the panel with the host note in context. |
 | `open-chat-panel` | Open chat for this note | Opens the chat for the embed under the cursor. Otherwise opens the most recent chat embedded in the active note, or offers to start one. **The active note is always made a context note**, and if it changed since last sent, a note update goes with the next turn (§8.2). |
-| `open-chat` | Open existing chat… | Fuzzy picker over chats, listing **this folder's chats first**, then the rest of the vault (title, summary, host notes, last active), plus unlinked Claude Code sessions started in this folder. Choosing one opens the panel and **resumes** the session so the user can keep working. Offers to embed it in the current note. |
-| `link-claude-chat` | Link existing Claude chat | Picker of Claude Code sessions (`listSessions`; the note's folder by default, with toggles for the whole vault and all projects) creates a full chat with a summary. **Or** paste a claude.ai URL to create a link-only embed. Either way, inserts the embed at the cursor. |
+| `open-chat` | Open existing chat… | Fuzzy picker over chats, listing **this folder's chats first**, then the rest of the vault (title, summary, host notes, last active), plus unlinked Claude Code sessions started in this folder (choosing one links it first). Choosing one opens the panel and **resumes** the session so the user can keep working. Offers to embed it in the current note. |
+| `link-claude-chat` | Link existing Claude chat | Picker of Claude Code sessions (`listSessions`; the note's folder by default, with toggles for the whole vault and all projects) creates a full chat with a summary that can be continued in the panel. A pasted session ID or `claude --resume <id>` line links that session directly. **Or** paste a claude.ai URL to create a link-only embed. Either way, inserts the embed at the cursor. The empty chat panel offers the same action. Spec: [specs/link-existing-chats.md](specs/link-existing-chats.md). |
 | `handoff-to-claude` | Continue in Claude Code | Existing chat: opens a terminal running `claude --resume <session>` in the note's folder (same session). New chat: opens Claude Code via deep link with a starter prompt, then auto-links the resulting session (§11.5). |
 | `embed-response` | Embed response in note | From the panel: inserts a response embed for the selected message in the host note. |
 
@@ -229,6 +229,7 @@ interface ChatRecord {
   messageAliases: Record<string, string>;   // 'm7' → SDK message uuid
   responseEmbeds: Record<string, { subtitle: string; summary: string }>;
   external?: { app: 'claude-ai'; url: string };   // link-only chats
+  linkedFrom?: { source: 'claude-code'; cwd: string | null; linkedAt: string };   // linked Claude Code sessions (§11.4)
   inClaudeCode?: { since: string };  // handoff lock (§11.5)
   transcriptPath: string; transcriptHash: string;
   createdAt: string; updatedAt: string;
@@ -527,8 +528,11 @@ sequenceDiagram
 
 ### 11.4 Link an existing chat
 
-- **Claude Code session:** picker from `listSessions({ dir: noteFolder })`, with toggles for the whole vault and all projects. It shows `customTitle`, `summary`, `firstPrompt`, and `lastModified`. Linking creates a `ChatRecord` in the current note's `.chat-data/` pointing at that session, mirrors the file, generates a summary, and inserts the embed. The session keeps its original cwd (`sessionCwd`); resume finds it by ID.
-- **claude.ai URL:** creates a link-only record (`external.url`) with a user-provided title and an optional pasted summary.
+Full spec: [specs/link-existing-chats.md](specs/link-existing-chats.md).
+
+- **Claude Code session:** picker from `listSessions({ dir: noteFolder, includeProgrammatic: false })`, with toggles for the whole vault and all projects, or a pasted session ID. It shows `customTitle`, `summary`, `firstPrompt`, and `lastModified`. Linking creates a `ChatRecord` in the current note's `.chat-data/` pointing at that session (with `linkedFrom`), mirrors the file, generates a summary, and inserts the embed. A session that already has a chat is embedded, not linked twice. The session keeps its original cwd (`sessionCwd`); resume finds it by ID.
+- **Continuing it:** the panel resumes the session with the plugin's own options (§7). The first turn from Obsidian carries an `<obsidian-context>` block that says the chat started in Claude Code. If the session changed in the last few minutes, the panel warns that it may still be open in a terminal.
+- **claude.ai URL:** creates a link-only record (`external.url`) with a user-provided title and an optional pasted summary. Its callout links to claude.ai and has no Continue action.
 
 ### 11.5 Hand off to Claude Code
 
@@ -635,13 +639,7 @@ interface AgentRuntime {
 
 ## 16. Roadmap
 
-| Phase | Scope |
-|---|---|
-| **0. Spikes** | (a) Bundle the SDK with esbuild and run the user's `claude` on Windows and macOS from Obsidian. (b) Subscription probe and env stripping; what auth info the SDK exposes. (c) Streaming input mode and process lifecycle. (d) `sessionStore` viability. (e) `forkSession` + `persistSession: false` + `outputFormat` for summaries. (f) Resuming in the CLI a session that contains in-process MCP tool calls. (g) Callout `\|metadata` plus the post-processor in Live Preview. (h) Launching a terminal with `claude --resume` on Windows. (i) `vault.adapter` read/write/rename in `.chat-data/` folders; `obsidian://llm-chat` handler; Obsidian Sync behavior for hidden folders. (j) Whether the SDK exposes the account's available models for the picker. |
-| **1. MVP** | Onboarding (subscription + API key), `new-chat`, chat panel with streaming, global and per-chat model, host-note context and note updates, vault MCP tools (`read_note`, `search_notes`, `get_links`), chat embeds with auto title and summary, per-folder `.chat-data/` with transcripts and mirroring, note rename/move handling, `open-chat` (continue, with restore). |
-| **2. History and handoff** | `open-chat-panel`, `embed-response`, `link-claude-chat` (Claude Code sessions + claude.ai links), `handoff-to-claude` (resume in terminal; new chat via deep link), chat index, `list_chats` / `read_chat`, `chat-historian` subagent. |
-| **3. Power features** | Note editing with approval, Branch from here, Send to Claude app, optional web tools, `sessionStore` migration if viable. |
-| **4. More runtimes** | Messages-API runtime (mobile), then OpenAI and Gemini. |
+The phases are in [ROADMAP.md](ROADMAP.md).
 
 ---
 

@@ -26,3 +26,14 @@ Run 2026-11-24 on Windows 11 with Claude Code 2.1.331, `@anthropic-ai/claude-age
 - `Options.mcpServersDelivery` is set to `'argv'` to silence a deprecation warning. It only affects external MCP servers, and the plugin has none.
 - `Query.supportedModels()` exists (spike j, Phase 2).
 - `forkSession(sessionId, { upToMessageId })` exists as a standalone function (for "Branch from here" in Phase 3).
+
+## Linking existing Claude Code sessions (2026-12-15)
+
+Run on Windows 11 with Claude Code 2.1.347 and SDK 0.3.331, using Haiku. The harness bundled the plugin's own `ClaudeRuntime`, `buildChatOptions` and `createVaultServer` with the `events` alias and timers `inject`. It ran under a Chromium-like `AbortController` and timers that return numbers. Spec: `docs/specs/link-existing-chats.md` §9.
+
+| Spike | Result | What changed in the design |
+|---|---|---|
+| **Resume a CLI session with the plugin's options, from another folder** | ✅ A `claude -p` session in folder A used Read and Bash. It was resumed from folder B through `ClaudeRuntime` (`tools: []`, vault MCP server, notes system prompt, `settingSources: []`). Claude recalled the earlier answer and called `read_note`. Asked to use Bash again, it tried and got *No such tool available*; the turn still ended `ok`. Then `claude -p --resume <id>` from B continued the same session with both histories. | The first Obsidian turn of a linked chat says Claude Code's tools aren't available. The live tool activity labels such attempts as tried, not used. |
+| **Where resumed turns are written** | ✅ To the **original** file, `~/.claude/projects/<encoded A>/<id>.jsonl`, whatever the resume cwd. No file is created under B. The session ID, `getSessionInfo().cwd` (A) and the `listSessions({ dir })` folder (A only) don't change. | A linked record keeps `sessionCwd` = the session's original `cwd`. `SessionMirror.locate` checks that folder first. |
+| **`listSessions({ includeProgrammatic: false })`** | ✅ Hides SDK sessions: the spike's own, and all 6 real plugin chats in this vault. ⚠️ Also hides `claude -p` sessions (`sdk-cli`). Interactive sessions are listed: 15 of 15 in this repository's folder. Across all projects, 28 of 29 listed sessions have `cwd`. Listing 42 sessions took about 25 ms. | The link picker uses it. `claude -p` sessions are linked by pasting their ID (`getSessionInfo` finds every session). |
+| **`allowedTools` shadows `canUseTool`** (seen in passing) | ℹ️ The SDK warns `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED`: `canUseTool` is never asked about tools named in `allowedTools`. This is intended for the read-only vault tools. | Phase 3 note editing: leave edit tools out of `allowedTools` so that `canUseTool` (the approval modal) is asked. |

@@ -10,7 +10,7 @@ Chat with Claude from your notes. Each conversation lives in your note as a coll
 > [Open chat](obsidian://llm-chat?id=c-mfz2k1q8x3a) · 12 messages
 ```
 
-**Status:** Phase 1 (MVP), desktop only. See the [roadmap](docs/ARCHITECTURE.md#16-roadmap).
+**Status:** Phase 1 (MVP), desktop only. See the [roadmap](docs/ROADMAP.md).
 
 ## Requirements
 
